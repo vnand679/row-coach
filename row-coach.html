@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Row Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm coach on the rail — few words, big numbers, one clear instruction
+   IDEA: a boat's instrument pod read mid-stroke from 2 m away
+   PICTURE: the live heart-rate band, filled in the colour of the zone you're in
+   COLOUR and TYPE: deep water ground, zone colours as the only accents; Barlow Condensed numerals
+   LAYOUT: one column on phones, metrics grid + chart side by side on iPad landscape */
+:root{color-scheme:dark;--bg:#071a26;--bg2:#0d2636;--bg3:#143347;--ink:#eaf4fa;--mut:#8eaabb;--line:#21465d;
+--z1:#7d93a6;--z2:#2fcf86;--z3:#f2c230;--z4:#ff8a3d;--z5:#ff4d5e;--acc:#5ec8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;font-weight:700}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);padding:0 16px;cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#04202f;border-color:var(--acc)}
+.num{font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:5;background:rgba(7,26,38,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:10px}
+header h1{font-size:28px;margin-right:auto}
+.chip{display:inline-flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#4b6576;flex:none}
+.chip.on .dot{background:var(--z2);box-shadow:0 0 8px var(--z2)}
+.chip.wait .dot{background:var(--z3)}
+#msg{margin:12px auto 0;padding:12px 14px;border-radius:10px;background:#3a2a10;border:1px solid #6b4d14;color:#ffe2a8;max-width:1240px}
+</style>
+<header><div class="wrap">
+  <h1>Row Coach</h1>
+  <button class="chip" id="bRow"><span class="dot"></span><span>Connect rower</span></button>
+  <button class="chip" id="bHR"><span class="dot"></span><span>Connect heart rate</span></button>
+  <button id="bSet" aria-label="Settings">Settings</button>
+</div></header>
+<div class="wrap"><div id="msg" hidden></div></div>
+
+<style>
+#home{padding-block:24px 48px}
+.intro{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end;margin-bottom:22px}
+.intro h2{font-size:clamp(34px,5vw,50px);text-wrap:balance}
+.intro p{color:var(--mut);margin:8px 0 0;max-width:60ch}
+.zt{display:grid;gap:4px}
+.zr{display:grid;grid-template-columns:3.2em minmax(0,1fr) 6.5em;gap:10px;align-items:center;font-size:14px}
+.zr .bar{height:12px;border-radius:6px}
+.zr .num{font-size:18px;text-align:right}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card h3{font-size:26px}
+.card .tag{font-size:13px;color:var(--mut)}
+.card p{margin:0;color:#c5d9e5;font-size:15px}
+.card .row{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}
+.card .row select{flex:1;min-height:44px;border-radius:10px;background:var(--bg3);border:1px solid var(--line);padding:0 10px}
+.card .row button{flex:1}
+.card.z2c{border-top:4px solid var(--z2)}.card.vo{border-top:4px solid var(--z5)}.card.fr{border-top:4px solid var(--z1)}
+.demo{display:flex;align-items:center;gap:10px;margin:18px 0 0;color:var(--mut)}
+.demo input{width:22px;height:22px}
+#hist{margin-top:34px}
+#hist h3{font-size:24px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:500;font-size:13px}
+td.r,th.r{text-align:right}
+@media(max-width:700px){.intro{grid-template-columns:1fr}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<main class="wrap" id="home">
+  <div class="intro">
+    <div>
+      <h2>Train the engine: zone 2 for the base, short hard intervals for VO₂ max</h2>
+      <p>Connect the rower's monitor and a heart-rate source: your Garmin watch in Broadcast Heart Rate mode, or a chest strap. Zone coaching needs heart rate; without it you still get pace, rate and power targets.</p>
+    </div>
+    <div>
+      <div class="tag" style="color:var(--mut);font-size:13px;margin-bottom:6px" id="zHead">Your heart-rate zones</div>
+      <div class="zt" id="zTable"></div>
+    </div>
+  </div>
+  <div class="cards" id="cards"></div>
+  <label class="demo"><input type="checkbox" id="demo"> Demo mode: simulated rower and heart rate, to try the app without rowing</label>
+  <section id="hist"><h3>Past sessions</h3><div id="histBody"></div></section>
+</main>
+
+<style>
+#live{padding-block:14px 40px}
+.phase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;align-items:end}
+.phase h2{font-size:clamp(30px,5vw,46px)}
+.phase .sub{color:var(--mut);font-size:15px}
+.phase .cd{font-size:clamp(46px,8vw,72px);line-height:.9;text-align:right}
+.prog{height:10px;background:var(--bg3);border-radius:5px;margin:12px 0 14px;display:flex;overflow:hidden;gap:2px}
+.prog i{display:block;height:100%;background:#2b5269;position:relative}
+.prog i b{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.liveg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.hrbox{border-radius:16px;padding:16px 18px;background:var(--bg3);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;transition:background .6s}
+.hrbox .big{font-size:clamp(72px,13vw,120px);line-height:.85;grid-row:span 2}
+.hrbox .zl{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:30px;font-weight:700}
+.hrbox .tip{font-size:17px;font-weight:600}
+.hrbox.dark{color:#04202f}
+.mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.m{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.m .l{font-size:13px;color:var(--mut)}
+.m .v{font-size:clamp(34px,6vw,48px);line-height:1}
+.m.warn{border-color:var(--z4)}
+.fig{position:relative;min-height:300px;background:var(--bg2);border:1px solid var(--line);border-radius:14px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig .lg{position:absolute;top:8px;left:12px;font-size:13px;color:var(--mut)}
+.ctl{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.ctl button{flex:1}
+#bEnd{background:#4a1d26;border-color:#7a2a38}
+@media(max-width:860px){.liveg{grid-template-columns:1fr}.fig{min-height:220px}}
+</style>
+<main class="wrap" id="live" hidden>
+  <div class="phase">
+    <div><div class="sub" id="pSub">Session</div><h2 id="pName">Warm-up</h2><div class="sub" id="pTarget"></div></div>
+    <div class="cd num" id="pCd">0:00</div>
+  </div>
+  <div class="prog" id="prog"></div>
+  <div class="liveg">
+    <div>
+      <div class="hrbox" id="hrBox">
+        <div class="big num" id="vHR">--</div>
+        <div class="zl" id="vZone">No heart rate</div>
+        <div class="tip" id="vTip">Broadcast HR from your Garmin and tap Connect heart rate</div>
+      </div>
+      <div class="mg">
+        <div class="m"><div class="l">Pace /500 m</div><div class="v num" id="vPace">--</div></div>
+        <div class="m" id="mSpm"><div class="l">Stroke rate</div><div class="v num" id="vSpm">--</div></div>
+        <div class="m"><div class="l">Power (W)</div><div class="v num" id="vW">--</div></div>
+        <div class="m"><div class="l">Distance (m)</div><div class="v num" id="vDist">0</div></div>
+        <div class="m"><div class="l">Elapsed</div><div class="v num" id="vTime">0:00</div></div>
+        <div class="m"><div class="l">Avg pace</div><div class="v num" id="vAvg">--</div></div>
+      </div>
+    </div>
+    <div class="fig"><canvas id="cv"></canvas><div class="lg">Heart rate over zones · faint line: power</div></div>
+  </div>
+  <div class="ctl"><button id="bPause">Pause</button><button id="bSkip">Skip segment</button><button id="bEnd">End session</button></div>
+</main>
+
+<style>
+#sum{padding-block:24px 48px}
+#sum h2{font-size:clamp(34px,5vw,50px);text-wrap:balance;max-width:24ch}
+#sum .when{color:var(--mut);margin-top:6px}
+.fb{margin:18px 0;padding:0;list-style:none;display:grid;gap:10px}
+.fb li{background:var(--bg2);border-left:4px solid var(--acc);border-radius:8px;padding:12px 14px}
+.fb li.good{border-color:var(--z2)}.fb li.bad{border-color:var(--z4)}
+.sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+.sumz{margin:10px 0 22px;display:grid;gap:6px}
+.sumz .zr{grid-template-columns:3.2em minmax(0,1fr) 7em}
+.sumz .tr{height:14px;background:var(--bg3);border-radius:7px;overflow:hidden}
+.sumz .tr i{display:block;height:100%}
+#sum h3{font-size:24px;margin:18px 0 8px}
+</style>
+<main class="wrap" id="sum" hidden>
+  <h2 id="sTitle">Session done</h2>
+  <div class="when" id="sWhen"></div>
+  <ul class="fb" id="sFb"></ul>
+  <div class="sg" id="sStats"></div>
+  <h3>Time in heart-rate zones</h3>
+  <div class="sumz" id="sZones"></div>
+  <div id="sInt"></div>
+  <div class="ctl"><button class="pri" id="bDone">Save and finish</button><button id="bCsv">Copy CSV</button><button id="bDl">Download CSV</button><button id="bDiscard">Discard</button></div>
+</main>
+
+<style>
+#set{position:fixed;inset:0;z-index:20;background:rgba(2,10,16,.7);display:grid;place-items:center;padding:16px}
+#set form{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(520px,100%);max-height:90vh;overflow:auto;display:grid;gap:14px}
+#set h3{font-size:28px}
+#set label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+#set input[type=number],#set input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);padding:0 12px;font-size:16px;color:var(--ink)}
+#set .ck{display:flex;gap:10px;align-items:center;color:var(--ink)}
+#set .ck input{width:22px;height:22px}
+#set small{color:var(--mut)}
+</style>
+<div id="set" hidden><form id="setF">
+  <h3>Settings</h3>
+  <label>Age<input type="number" id="sAge" min="12" max="90" inputmode="numeric"></label>
+  <label>Max heart rate (leave blank to estimate from age)<input type="number" id="sMax" min="100" max="230" inputmode="numeric"></label>
+  <label>Resting heart rate (optional — if set, zones use heart-rate reserve)<input type="number" id="sRest" min="30" max="100" inputmode="numeric"></label>
+  <label>Zone 2 pace without a strap, e.g. 2:35 (optional)<input type="text" id="sZ2p" placeholder="m:ss per 500 m"></label>
+  <label>Google Sheet link (the web app URL ending in /exec)<input type="url" id="sSheet" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+  <div class="ctl" style="margin-top:-4px"><button type="button" id="bTest">Test connection</button><button type="button" id="bLink">Copy bookmark link</button></div>
+  <small id="sheetSt" style="overflow-wrap:anywhere">Sessions are sent to your sheet when you tap Save. Bookmark the link from "Copy bookmark link" so the app reconnects even after you clear browser data.</small>
+  <label class="ck"><input type="checkbox" id="sVoice"> Spoken cues</label>
+  <label class="ck"><input type="checkbox" id="sSpm"> Stroke rate shows half what you row (tick to double it)</label>
+  <small>The estimate is 208 − 0.7 × age. A max you've actually seen in a hard test is better: set it here once you have one.</small>
+  <div class="ctl"><button class="pri" type="submit">Save</button><button type="button" id="bSetX">Cancel</button></div>
+</form></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ZC=['#4b6576','var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)'];
+const ZH=['#4b6576','#7d93a6','#2fcf86','#f2c230','#ff8a3d','#ff4d5e'];
+const ZN=['Below Z1','Zone 1 · easy','Zone 2 · aerobic','Zone 3 · tempo','Zone 4 · threshold','Zone 5 · VO₂ max'];
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let cfg=Object.assign({age:37,hrmax:0,rest:0,z2pace:'',voice:true,spmX2:false,sheet:''},store.get('rc_cfg',{}));
+const fmt=s=>{if(s==null||!isFinite(s))return'--';s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+const parsePace=s=>{const m=/^(\d+):(\d{2})$/.exec((s||'').trim());return m?+m[1]*60+ +m[2]:null};
+const say=t=>{if(!cfg.voice||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;speechSynthesis.speak(u)}catch(e){}};
+const note=t=>{const m=$('msg');m.textContent=t;m.hidden=!t};
+
+/* ---------- zones ---------- */
+function hrMax(){return cfg.hrmax||Math.round(208-0.7*cfg.age)}
+function bounds(){const M=hrMax(),R=cfg.rest;return[.5,.6,.7,.8,.9].map(p=>Math.round(R?R+(M-R)*p:M*p))}
+function zoneOf(hr){if(!hr)return null;const b=bounds();let z=0;for(let i=0;i<5;i++)if(hr>=b[i])z=i+1;return z}
+function drawZones(){const b=bounds(),M=hrMax();$('zHead').textContent=`Your heart-rate zones · max ${M}${cfg.hrmax?'':' (estimated)'}${cfg.rest?' · resting '+cfg.rest:''}`;
+ $('zTable').innerHTML=[5,4,3,2,1].map(z=>`<div class="zr"><span>Z${z}</span><span class="bar" style="background:${ZC[z]};width:${40+z*12}%"></span><span class="num">${b[z-1]}–${z<5?b[z]-1:M}</span></div>`).join('')}
+
+/* ---------- workouts ---------- */
+const T={warm:{z:[1,2],spm:[18,22],say:'Warm up easy, rate 18 to 22'},steady:{z:[2,2],spm:[18,22],say:'Settle into zone 2. Long, relaxed strokes, rate 18 to 22'},
+ work:{z:[4,5],spm:[26,32],say:'Go. Hard but sustainable, rate 26 to 32'},sprint:{z:[4,5],spm:[28,34],say:'Go'},
+ rest:{z:[1,2],spm:[16,20],say:'Recover. Easy paddle'},cool:{z:[1,1],spm:[16,20],say:'Cool down, nice and easy'},open:{z:null,spm:null,say:'Free row'}};
+const S=(n,d,k)=>({n,d,k});
+const W={
+ z2:{name:'Zone 2 steady',cls:'z2c',tag:'Aerobic base',desc:'Long, conversational rowing just under the top of zone 2. Builds the base that makes hard sessions pay off. 2–3 a week.',opts:[30,45,60,75],
+  segs:m=>[S('Warm-up',300,'warm'),S('Zone 2',m*60,'steady'),S('Cool-down',180,'cool')]},
+ x44:{name:'4 × 4 min',cls:'vo',tag:'VO₂ max · Norwegian intervals',desc:'Four 4-minute efforts at 85–95% of max HR with 3 minutes easy between. HR should reach zone 5 by the last minute of each. Once a week.',
+  segs:()=>{const a=[S('Warm-up',600,'warm')];for(let i=1;i<=4;i++){a.push(S(`Interval ${i} of 4`,240,'work'));if(i<4)a.push(S('Recover',180,'rest'))}a.push(S('Cool-down',300,'cool'));return a}},
+ x53:{name:'5 × 3 min',cls:'vo',tag:'VO₂ max · shorter reps',desc:'Five 3-minute hard efforts with 3 minutes easy. Slightly easier to hold form than 4 × 4 — a good first VO₂ session.',
+  segs:()=>{const a=[S('Warm-up',600,'warm')];for(let i=1;i<=5;i++){a.push(S(`Interval ${i} of 5`,180,'work'));if(i<5)a.push(S('Recover',180,'rest'))}a.push(S('Cool-down',300,'cool'));return a}},
+ x30:{name:'30/30s',cls:'vo',tag:'VO₂ max · short-short',desc:'Two sets of 10 × (30 s hard / 30 s easy), 4 minutes between sets. HR climbs and stays high across the set.',
+  segs:()=>{const a=[S('Warm-up',600,'warm')];for(let s=1;s<=2;s++){for(let i=1;i<=10;i++){a.push(S(`Set ${s} · rep ${i} of 10`,30,'sprint'));a.push(S(`Set ${s} · easy ${i}`,30,'rest'))}if(s<2)a.push(S('Between sets',240,'rest'))}a.push(S('Cool-down',300,'cool'));return a}},
+ free:{name:'Free row',cls:'fr',tag:'Just row',desc:'No plan, open-ended. Live metrics, zones and a summary at the end.',segs:()=>[S('Free row',0,'open')]}
+};
+function drawCards(){$('cards').innerHTML=Object.entries(W).map(([k,w])=>{const t=w.opts?'':` · ${Math.round(w.segs().reduce((a,s)=>a+s.d,0)/60)} min`;
+ return`<div class="card ${w.cls}"><div class="tag">${w.tag}${k==='free'?'':t}</div><h3>${w.name}</h3><p>${w.desc}</p><div class="row">${w.opts?`<select id="o_${k}" aria-label="Zone 2 minutes">${w.opts.map(o=>`<option value="${o}"${o===45?' selected':''}>${o} min in zone 2</option>`).join('')}</select>`:''}<button class="pri" data-w="${k}">Start</button></div></div>`}).join('')}
+
+/* ---------- Bluetooth: FTMS rower (0x1826 / Rower Data 0x2AD1) + HR (0x180D) ---------- */
+const R={dev:null,data:{},lastAt:0},H={dev:null,hr:null,lastAt:0};
+function btOK(){if(!navigator.bluetooth){note('This browser has no Bluetooth access. On iPhone or iPad, open this page in the free Bluefy browser app; on Android or a computer, use Chrome or Edge.');return false}return true}
+function setChip(id,state,label){const b=$(id);b.classList.toggle('on',state==='on');b.classList.toggle('wait',state==='wait');b.lastElementChild.textContent=label}
+function parseRower(dv){const d={},n=dv.byteLength;let i=2;const f=dv.getUint16(0,true);const has=k=>i+k<=n;
+ if(!(f&1)&&has(3)){d.spm=dv.getUint8(i)/2;d.strokes=dv.getUint16(i+1,true);i+=3}
+ if(f&2)i+=1;
+ if((f&4)&&has(3)){d.dist=dv.getUint16(i,true)+(dv.getUint8(i+2)<<16);i+=3}
+ if((f&8)&&has(2)){d.pace=dv.getUint16(i,true);i+=2}
+ if(f&16)i+=2;
+ if((f&32)&&has(2)){d.w=dv.getInt16(i,true);i+=2}
+ if(f&64)i+=2;
+ if(f&128)i+=2;
+ if((f&256)&&has(5)){d.kcal=dv.getUint16(i,true);i+=5}
+ if((f&512)&&has(1)){d.hr=dv.getUint8(i);i+=1}
+ if(f&1024)i+=1;
+ if((f&2048)&&has(2)){d.el=dv.getUint16(i,true);i+=2}
+ return d}
+async function connectRower(all){if(!btOK())return;
+ try{setChip('bRow','wait','Searching…');
+  const opt=all?{acceptAllDevices:true,optionalServices:[0x1826,0x180A]}:{filters:[{services:[0x1826]},{namePrefix:'JOROTO'},{namePrefix:'MR'}],optionalServices:[0x1826,0x180A]};
+  const dev=await navigator.bluetooth.requestDevice(opt);R.dev=dev;
+  dev.addEventListener('gattserverdisconnected',()=>{setChip('bRow','','Rower lost — tap to reconnect');if(sess)say('Rower disconnected')});
+  await gattRower();note('')
+ }catch(e){setChip('bRow','','Connect rower');
+  if(e.name==='SecurityError')note('Bluetooth is blocked inside this preview frame. Open the page on its own — see the notes that came with it.');
+  else if(e.name==='NotFoundError'&&!all)note('No rower picked. Wake the monitor (press a button or take a stroke) and try again. Still nothing? Tap "Connect rower" and hold it for 1 second to list every Bluetooth device.');
+  else note('Rower connection failed: '+e.message)}}
+async function gattRower(){setChip('bRow','wait','Connecting…');const srv=await R.dev.gatt.connect();const fs=await srv.getPrimaryService(0x1826);
+ const ch=await fs.getCharacteristic(0x2AD1);ch.addEventListener('characteristicvaluechanged',e=>{const d=parseRower(e.target.value);if(cfg.spmX2&&d.spm!=null)d.spm*=2;Object.assign(R.data,d);R.lastAt=Date.now();if(d.hr&&!H.dev)H.hr=d.hr,H.lastAt=Date.now()});
+ await ch.startNotifications();
+ try{const cp=await fs.getCharacteristic(0x2AD9);await cp.startNotifications();await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
+ setChip('bRow','on',(R.dev.name||'Rower')+' connected')}
+const GARMIN='On your Garmin, turn on Broadcast Heart Rate: hold the menu button and pick Settings › Sensors & Accessories (or Health & Wellness) › Wrist Heart Rate › Broadcast Heart Rate, or use the broadcast icon in the controls menu. Keep the watch screen on the broadcast page, then tap Connect heart rate.';
+async function hrGatt(){const dev=H.dev;setChip('bHR','wait','Connecting…');const srv=await dev.gatt.connect();const ch=await(await srv.getPrimaryService(0x180D)).getCharacteristic(0x2A37);
+ ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;H.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);H.lastAt=Date.now()});
+ await ch.startNotifications();H.tries=0;setChip('bHR','on',(dev.name||'Heart rate')+' connected')}
+async function connectHR(){if(!btOK())return;
+ if(H.dev&&!H.dev.gatt.connected){try{await hrGatt();return}catch(e){}}
+ try{setChip('bHR','wait','Searching…');const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x180D]}]});H.dev=dev;H.tries=0;
+  dev.addEventListener('gattserverdisconnected',()=>{H.hr=null;setChip('bHR','','HR lost — tap to reconnect');
+   if(sess&&H.tries<3){H.tries++;setTimeout(()=>hrGatt().catch(()=>{}),2000)}else if(sess)say('Heart rate disconnected')});
+  await hrGatt();note('')
+ }catch(e){setChip('bHR','','Connect heart rate');if(e.name==='SecurityError')note('Bluetooth is blocked inside this preview frame. Open the page on its own — see the notes that came with it.');else if(e.name==='NotFoundError')note('No heart-rate source picked. '+GARMIN);else note('Heart-rate connection failed: '+e.message+'. '+GARMIN)}}
+let holdT;$('bRow').addEventListener('pointerdown',()=>{holdT=setTimeout(()=>{holdT='all'},900)});
+$('bRow').addEventListener('click',()=>{const all=holdT==='all';clearTimeout(holdT);holdT=null;if(R.dev&&!R.dev.gatt.connected&&!all)gattRower().catch(e=>note('Reconnect failed: '+e.message));else connectRower(all)});
+$('bHR').addEventListener('click',connectHR);
+
+/* ---------- demo feed ---------- */
+let demo={hr:72,dist:0,w:0};
+function demoTick(dt,seg){const k=seg?seg.k:'open';const tw={warm:110,steady:150,work:255,sprint:300,rest:70,cool:85,open:140}[k]+(Math.random()*16-8);
+ demo.w+= (tw-demo.w)*.25;const M=hrMax(),tz={warm:.66,steady:.67,work:.93,sprint:.9,rest:.7,cool:.6,open:.7}[k]*M;demo.hr+=(tz-demo.hr)*(k==='work'||k==='sprint'?.03:.04)+(Math.random()-.5);
+ const pace=500*Math.cbrt(2.8/demo.w);demo.dist+=500/pace*dt;
+ R.data={spm:{warm:20,steady:20,work:29,sprint:31,rest:17,cool:17,open:22}[k]+Math.round(Math.random()*2-1),w:Math.round(demo.w),pace:Math.round(pace),dist:Math.round(demo.dist)};R.lastAt=Date.now();H.hr=Math.round(demo.hr);H.lastAt=Date.now()}
+
+/* ---------- session ---------- */
+let sess=null,timer=null,wake=null;
+function start(k){const w=W[k];const m=w.opts?+$('o_'+k).value:0;const segs=w.segs(m);
+ if(!$('demo').checked&&!(R.dev&&R.dev.gatt.connected)){note('Rower not connected — starting anyway. Connect it any time from the top bar, or tick Demo mode to try things out.')}
+ sess={k,name:w.opts?`${w.name} · ${m} min`:w.name,segs,si:0,st:0,t:0,smp:[],d0:null,dLast:0,dAdd:0,paused:false,demo:$('demo').checked,startAt:Date.now(),off:{hi:0,lo:0,spm:0},lastCue:-99,said:{}};
+ demo={hr:72,dist:0,w:60};
+ $('home').hidden=true;$('sum').hidden=true;$('live').hidden=false;window.scrollTo(0,0);
+ $('prog').innerHTML=segs.map(s=>`<i style="flex:${s.d||1}"><b></b></i>`).join('');
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wake=l).catch(()=>{})}catch(e){}
+ announce();let last=performance.now();timer=setInterval(()=>{const now=performance.now(),dt=Math.min(5,(now-last)/1000);last=now;if(!sess.paused)tick(dt)},500)}
+function seg(){return sess.segs[sess.si]}
+function announce(){const s=seg(),t=T[s.k];$('pName').textContent=s.n;$('pSub').textContent=sess.name;
+ const z=t.z?`Target ${t.z[0]===t.z[1]?'zone '+t.z[0]:'zones '+t.z[0]+'–'+t.z[1]}`:'No target';$('pTarget').textContent=`${z}${t.spm?` · rate ${t.spm[0]}–${t.spm[1]} spm`:''}${s.d?' · '+fmt(s.d):''}`;
+ say(s.k==='sprint'?(s.n.endsWith('rep 1 of 10')?'Set starts. Go':'Go'):(s.k==='work'?s.n+'. '+t.say:s.n==='Recover'||s.k==='rest'?(s.d>=60?t.say:''):t.say));sess.said={}}
+function tick(dt){if(sess.demo)demoTick(dt,seg());
+ sess.t+=dt;sess.st+=dt;const s=seg(),d=R.data;
+ const hr=(H.lastAt&&Date.now()-H.lastAt<5000)?H.hr:null;
+ const fresh=Date.now()-R.lastAt<4000;
+ if(d.dist!=null){if(sess.d0==null)sess.d0=d.dist;if(d.dist<sess.dLast-5){sess.dAdd+=sess.dLast-sess.d0;sess.d0=d.dist}sess.dLast=d.dist}
+ const dist=sess.d0==null?0:sess.dAdd+sess.dLast-sess.d0;
+ let pace=fresh&&d.pace>0&&d.pace<1200?d.pace:null;
+ if(!pace&&sess.smp.length>10){const p=sess.smp[sess.smp.length-10];const dd=dist-p.dist;if(dd>3)pace=500*(sess.t-p.t)/dd}
+ const spm=fresh&&d.spm?d.spm:null,w=fresh&&d.w>0?d.w:null;
+ const sec=Math.floor(sess.t);if(!sess.smp.length||sec>sess.smp[sess.smp.length-1].t){sess.smp.push({t:sec,hr,w,spm,pace:pace?Math.round(pace):null,dist:Math.round(dist),k:s.k,si:sess.si})}
+ coach(s,hr,spm,pace);render(hr,spm,w,pace,dist);
+ if(s.d&&sess.st>=s.d)next()}
+function next(){if(sess.si>=sess.segs.length-1){finish();return}sess.si++;sess.st=0;sess.off={hi:0,lo:0,spm:0};announce()}
+function coach(s,hr,spm,pace){const t=T[s.k],left=s.d?s.d-sess.st:null,b=bounds(),M=hrMax();
+ if(left!=null&&(s.k==='work')){if(left<=30.5&&!sess.said.l30){sess.said.l30=1;say('30 seconds')}if(left<=10.5&&!sess.said.l10){sess.said.l10=1;say('10 seconds, hold it')}}
+ if(left!=null&&s.k==='rest'&&s.d>=60&&left<=10.5&&!sess.said.l10){sess.said.l10=1;say('Get ready')}
+ if(left!=null&&s.k==='sprint'&&left<=3.5&&!sess.said.l3){sess.said.l3=1}
+ let tip='',z=zoneOf(hr);
+ if(hr&&t.z){const lo=b[t.z[0]-1],hi=t.z[1]<5?b[t.z[1]]-1:M;
+  if(s.k==='steady'||s.k==='warm'||s.k==='cool'){if(hr>hi){sess.off.hi+=.5;tip=`Above target — ease the leg drive`}else sess.off.hi=0;
+   if(hr<lo&&s.k==='steady'&&sess.st>180){sess.off.lo+=.5;tip=`A touch under — add a little pressure`}else sess.off.lo=0;
+   if(!tip)tip=s.k==='steady'?'Right in zone 2 — hold this':'Good, stay easy';
+   if(s.k==='steady'&&sess.off.hi>=20&&sess.t-sess.lastCue>45){sess.lastCue=sess.t;say(`Heart rate ${hr}. Ease off a little`)}
+   if(sess.off.lo>=45&&sess.t-sess.lastCue>60){sess.lastCue=sess.t;say('Bit more pressure on the legs')}}
+  else if(s.k==='work'||s.k==='sprint'){tip=hr>=b[4]?'In the VO₂ zone — hold form':(sess.st<90?'HR is climbing — keep the power on':'Push: aim for zone 5 by the end');
+   if(s.k==='work'&&sess.st>150&&hr<b[3]&&!sess.said.push){sess.said.push=1;say('Push harder')}}
+  else tip=hr>b[2]?'Breathe, let the heart rate fall':'Recovering well'}
+ else if(!hr&&t.spm){const zp=parsePace(cfg.z2pace);if(s.k==='steady'&&zp&&pace){tip=pace<zp-4?'Faster than your zone 2 pace — slow down':pace>zp+6?'Slower than zone 2 pace — add pressure':'On your zone 2 pace'}
+  else tip=s.k==='work'||s.k==='sprint'?'Hard, controlled effort':'Talk test: you should be able to speak in sentences'}
+ if(spm&&t.spm){const bad=spm<t.spm[0]-1||spm>t.spm[1]+1;$('mSpm').classList.toggle('warn',bad);if(bad&&s.k==='steady'){sess.off.spm+=.5;if(sess.off.spm>=30&&sess.t-sess.lastCue>60){sess.lastCue=sess.t;say(`Rate ${Math.round(spm)}. Aim for ${t.spm[0]} to ${t.spm[1]}`)}}else sess.off.spm=0}
+ else $('mSpm').classList.remove('warn');
+ sess.tip=tip;sess.z=z}
+function render(hr,spm,w,pace,dist){const s=seg();
+ $('pCd').textContent=s.d?fmt(s.d-sess.st):fmt(sess.st);
+ const bx=$('hrBox'),z=sess.z;$('vHR').textContent=hr||'--';$('vZone').textContent=hr?ZN[z]:'No heart rate';$('vTip').textContent=sess.tip||'';
+ bx.style.background=hr?ZH[z]:'';bx.classList.toggle('dark',!!hr&&z>=2);
+ $('vPace').textContent=fmt(pace);$('vSpm').textContent=spm?Math.round(spm):'--';$('vW').textContent=w||'--';$('vDist').textContent=Math.round(dist);
+ $('vTime').textContent=fmt(sess.t);$('vAvg').textContent=dist>20?fmt(500*sess.t/dist):'--';
+ const bars=$('prog').children;for(let i=0;i<bars.length;i++){bars[i].firstChild.style.width=(i<sess.si?100:i>sess.si?0:(s.d?Math.min(100,sess.st/s.d*100):100))+'%'}
+ draw()}
+function draw(){const c=$('cv');const W_=c.clientWidth,H_=c.clientHeight;if(!W_)return;const r=devicePixelRatio||1;c.width=W_*r;c.height=H_*r;const g=c.getContext('2d');g.scale(r,r);
+ const b=bounds(),M=hrMax(),lo=Math.round(b[0]*.85),top=M+5,y=v=>H_-24-(v-lo)/(top-lo)*(H_-52),pad=36;
+ const edges=[lo,...b,top];for(let z=0;z<6;z++){g.fillStyle=ZH[z]+'22';g.fillRect(pad,y(edges[z+1]),W_-pad-8,y(edges[z])-y(edges[z+1]))}
+ g.fillStyle='#8eaabb';g.font='12px Barlow, sans-serif';b.forEach(v=>g.fillText(v,4,y(v)+4));
+ const sm=sess?sess.smp:[];if(sm.length<2)return;const n=sm.length,x=i=>pad+(i/(n-1))*(W_-pad-8);
+ const mw=Math.max(...sm.map(p=>p.w||0));if(mw>0){g.strokeStyle='rgba(94,200,255,.35)';g.lineWidth=1.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.w){on=0;return}const yy=H_-24-p.w/mw*(H_-60);on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke()}
+ g.strokeStyle='#ffffff';g.lineWidth=2.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.hr){on=0;return}const yy=y(Math.max(lo,Math.min(top,p.hr)));on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke();
+ g.fillStyle='#8eaabb';g.fillText(fmt(sm[n-1].t),W_-48,H_-6);g.fillText('0:00',pad,H_-6)}
+const roC=new ResizeObserver(()=>draw());roC.observe($('cv'));
+$('bPause').onclick=()=>{sess.paused=!sess.paused;$('bPause').textContent=sess.paused?'Resume':'Pause';if(sess.paused)say('Paused')};
+$('bSkip').onclick=()=>next();
+let endArm=0;$('bEnd').onclick=()=>{if(Date.now()-endArm<3000){finish()}else{endArm=Date.now();$('bEnd').textContent='Tap again to end';setTimeout(()=>$('bEnd').textContent='End session',3000)}};
+
+/* ---------- summary & feedback ---------- */
+let last=null;
+function analyse(x){const sm=x.smp,b=bounds(),M=hrMax(),hrs=sm.filter(p=>p.hr);const dist=sm.length?sm[sm.length-1].dist:0,dur=sm.length?sm[sm.length-1].t:0;
+ const zs=[0,0,0,0,0,0];hrs.forEach(p=>zs[zoneOf(p.hr)]++);const ws=sm.filter(p=>p.w).map(p=>p.w),sp=sm.filter(p=>p.spm).map(p=>p.spm);
+ const A={dur,dist,avgW:avg(ws),avgSpm:avg(sp),avgHR:avg(hrs.map(p=>p.hr)),maxHR:hrs.length?Math.max(...hrs.map(p=>p.hr)):null,zs,hasHR:hrs.length>sm.length*.5,fb:[],ints:[]};
+ A.pace=dist>50?500*dur/dist:null;A.t90=hrs.filter(p=>p.hr>=b[4]).length;
+ const st=sm.filter(p=>p.k==='steady');
+ if(st.length>300){const sh=st.filter(p=>p.hr);A.z2pct=sh.length?sh.filter(p=>zoneOf(p.hr)===2).length/sh.length*100:null;A.abv=sh.length?sh.filter(p=>zoneOf(p.hr)>2).length/sh.length*100:null;
+  const h=Math.floor(st.length/2),ef=a=>{const q=a.filter(p=>p.hr&&p.w);return q.length?avg(q.map(p=>p.w))/avg(q.map(p=>p.hr)):null},e1=ef(st.slice(0,h)),e2=ef(st.slice(h));
+  A.dec=e1&&e2?(e1-e2)/e1*100:null;const ssp=avg(st.filter(p=>p.spm).map(p=>p.spm));
+  if(A.z2pct!=null){if(A.z2pct>=75)A.fb.push(['good',`${Math.round(A.z2pct)}% of the steady block was in zone 2 — well controlled.`]);else if(A.abv>25)A.fb.push(['bad',`${Math.round(A.abv)}% of the steady block was above zone 2. Slow down: zone 2 should feel almost too easy.`]);else A.fb.push(['',`${Math.round(A.z2pct)}% of the steady block was in zone 2 — mostly below it. You can add a little pressure next time.`])}
+  if(A.dec!=null){if(A.dec<5)A.fb.push(['good',`Cardiac drift ${A.dec.toFixed(1)}% (power per heartbeat, first half vs second). Under 5% means this duration is comfortably aerobic — add 5–10 minutes next time.`]);else if(A.dec<10)A.fb.push(['',`Cardiac drift ${A.dec.toFixed(1)}%. Keep this duration until drift is under 5%, then extend.`]);else A.fb.push(['bad',`Cardiac drift ${A.dec.toFixed(1)}% — too hard or too long for your current base. Row a bit slower or shorten the block.`])}
+  if(ssp)A.fb.push([ssp<=23?'good':'bad',`Average rate ${ssp.toFixed(0)} spm in the steady block${ssp>23?' — drop to 18–22 and get the power from the legs, not a faster rate.':' — good, long strokes.'}`])}
+ const works=[...new Set(sm.filter(p=>p.k==='work').map(p=>p.si))];
+ if(works.length){A.ints=works.map((si,i)=>{const q=sm.filter(p=>p.si===si),qh=q.filter(p=>p.hr);return{n:i+1,w:avg(q.filter(p=>p.w).map(p=>p.w)),spm:avg(q.filter(p=>p.spm).map(p=>p.spm)),hr:qh.length?Math.max(...qh.map(p=>p.hr)):null,t90:qh.filter(p=>p.hr>=b[4]).length,d:q.length?q[q.length-1].dist-q[0].dist:0}});
+  const f=A.ints[0].w,l=A.ints[A.ints.length-1].w;A.fade=f&&l?(f-l)/f*100:null;
+  if(A.hasHR){const goal=works.length*60;A.fb.push(A.t90>=goal?['good',`${fmt(A.t90)} at or above 90% of max HR — that's real VO₂ max stimulus.`]:['bad',`Only ${fmt(A.t90)} at or above 90% of max HR (aim for ${fmt(goal)}+). Start each interval a little harder, or check your max HR in Settings.`])}
+  if(A.fade!=null){if(A.fade>10)A.fb.push(['bad',`Power faded ${A.fade.toFixed(0)}% from first to last interval — the first one was too hot. Start 5–10 W lower.`]);else if(A.fade<-3)A.fb.push(['',`You got stronger through the set (last interval ${Math.abs(A.fade).toFixed(0)}% up). Next time start slightly harder.`]);else A.fb.push(['good',`Even pacing: power within ${Math.abs(A.fade).toFixed(0)}% from first to last interval. Next session, add ~5 W per interval.`])}}
+ const sprints=sm.filter(p=>p.k==='sprint');if(sprints.length&&A.hasHR)A.fb.push([A.t90>=300?'good':'',`${fmt(A.t90)} at or above 90% of max HR across the 30/30 sets${A.t90<300?' — push the 30 s efforts harder so HR stays high through the set.':'.'}`]);
+ if(!A.hasHR)A.fb.push(['',`No heart-rate data, so zone analysis isn't possible. Broadcast heart rate from your Garmin (or use a chest strap) to turn on zone coaching and drift tracking.`]);
+ if(!ws.length&&!dist)A.fb.push(['bad','No rower data arrived. Check the monitor batteries and the Bluetooth connection, then try again.']);
+ if(A.maxHR&&A.maxHR>M)A.fb.push(['',`You hit ${A.maxHR} bpm, above your set max of ${M}. Update max HR in Settings so zones are accurate.`]);
+ return A}
+function finish(){clearInterval(timer);try{wake&&wake.release()}catch(e){}say('Session complete');
+ last={x:sess,a:analyse(sess)};sess=null;const {x,a}=last;$('live').hidden=true;$('sum').hidden=false;window.scrollTo(0,0);
+ $('sTitle').textContent=`${x.name}: ${Math.round(a.dist)} m in ${fmt(a.dur)}`;$('sWhen').textContent=new Date(x.startAt).toLocaleString();
+ $('sFb').innerHTML=a.fb.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('');
+ const st=[['Avg pace',fmt(a.pace)],['Avg power',a.avgW?Math.round(a.avgW)+' W':'--'],['Avg rate',a.avgSpm?Math.round(a.avgSpm)+' spm':'--'],['Avg HR',a.avgHR?Math.round(a.avgHR):'--'],['Max HR',a.maxHR||'--'],['Time ≥90% max',a.hasHR?fmt(a.t90):'--']];
+ $('sStats').innerHTML=st.map(([l,v])=>`<div class="m"><div class="l">${l}</div><div class="v num" style="font-size:34px">${esc(v)}</div></div>`).join('');
+ const tot=a.zs.reduce((p,q)=>p+q,0)||1;$('sZones').innerHTML=a.hasHR?[5,4,3,2,1].map(z=>`<div class="zr"><span>Z${z}</span><span class="tr"><i style="width:${a.zs[z]/tot*100}%;background:${ZC[z]}"></i></span><span class="num">${fmt(a.zs[z])} · ${Math.round(a.zs[z]/tot*100)}%</span></div>`).join(''):'<p style="color:var(--mut)">No heart-rate data this session.</p>';
+ $('sInt').innerHTML=a.ints.length?`<h3>Intervals</h3><table class="stack"><thead><tr><th>#</th><th class="r">Distance</th><th class="r">Avg W</th><th class="r">Avg spm</th><th class="r">Peak HR</th><th class="r">≥90% max</th></tr></thead><tbody>${a.ints.map(i=>`<tr><td>${i.n}</td><td class="r num">${i.d} m</td><td class="r num">${i.w?Math.round(i.w):'--'}</td><td class="r num">${i.spm?Math.round(i.spm):'--'}</td><td class="r num">${i.hr||'--'}</td><td class="r num">${fmt(i.t90)}</td></tr>`).join('')}</tbody></table>`:''}
+function csv(){return'time_s,heart_rate,power_w,stroke_rate,pace_s_per_500,distance_m,segment\n'+last.x.smp.map(p=>[p.t,p.hr??'',p.w??'',p.spm??'',p.pace??'',p.dist,JSON.stringify(last.x.segs[p.si].n)].join(',')).join('\n')}
+$('bCsv').onclick=async()=>{try{await navigator.clipboard.writeText(csv());$('bCsv').textContent='Copied'}catch(e){$('bCsv').textContent='Copy blocked here'}};
+$('bDl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download=`row-${new Date(last.x.startAt).toLocaleDateString('en-CA')}.csv`;a.click()}catch(e){$('bDl').textContent='Download blocked here'}};
+$('bDone').onclick=()=>{const {x,a}=last;if(!x.demo){const rec={id:x.startAt,at:x.startAt,name:x.name,dur:a.dur,dist:Math.round(a.dist),w:a.avgW?Math.round(a.avgW):null,hr:a.avgHR?Math.round(a.avgHR):null,maxhr:a.maxHR,pace:a.pace?Math.round(a.pace):null,spm:a.avgSpm?+a.avgSpm.toFixed(1):null,z2:a.z2pct!=null?Math.round(a.z2pct):null,dec:a.dec!=null?+a.dec.toFixed(1):null,t90:a.hasHR?a.t90:null,zs:a.hasHR?a.zs:null};
+ const h=store.get('rc_hist',[]);h.unshift(rec);store.set('rc_hist',h.slice(0,200));if(cfg.sheet){const q=store.get('rc_queue',[]);q.push(rec);store.set('rc_queue',q)}}home();pull()};
+$('bDiscard').onclick=()=>home();
+function home(){$('sum').hidden=true;$('live').hidden=true;$('home').hidden=false;['bCsv','bDl'].forEach(i=>$(i).textContent=i==='bCsv'?'Copy CSV':'Download CSV');drawHist()}
+function drawHist(){const h=allHist();$('histBody').innerHTML=(syncMsg?`<p style="color:var(--mut);font-size:14px;margin:0 0 8px">${esc(syncMsg)}</p>`:'')+(h.length?`<table class="stack"><thead><tr><th>Date</th><th>Session</th><th class="r">Time</th><th class="r">Metres</th><th class="r">Avg W</th><th class="r">Avg HR</th><th class="r">Zone 2 %</th><th class="r">Drift</th><th class="r">≥90% max</th></tr></thead><tbody>${h.map(r=>`<tr><td class="num">${new Date(r.at).toLocaleDateString()}</td><td>${esc(r.name)}</td><td class="r num">${fmt(r.dur)}</td><td class="r num">${r.dist}</td><td class="r num">${r.w??''}</td><td class="r num">${r.hr??''}</td><td class="r num">${r.z2!=null?r.z2+'%':''}</td><td class="r num">${r.dec!=null?r.dec+'%':''}</td><td class="r num">${r.t90!=null?fmt(r.t90):''}</td></tr>`).join('')}</tbody></table>`:'<p style="color:var(--mut)">Finished sessions are saved on this device and appear here, so you can watch zone 2 power rise and drift fall over the weeks.</p>')}
+
+/* ---------- Google Sheets sync ---------- */
+const okUrl=u=>/^https:\/\/script\.google\.com\/.+\/exec$/.test(u||'');
+{const q=new URLSearchParams(location.search).get('sheet');if(okUrl(q)&&q!==cfg.sheet){cfg.sheet=q;store.set('rc_cfg',cfg)}}
+let sheetRows=null,syncMsg='';
+const nz=v=>v===''||v==null?null:+v;
+const rowToRec=r=>({id:+r[17]||new Date(r[0]).getTime(),at:+r[17]||new Date(r[0]).getTime(),name:String(r[1]),dur:Math.round((+r[2]||0)*60),dist:+r[3]||0,w:nz(r[4]),hr:nz(r[5]),z2:nz(r[9]),dec:nz(r[10]),t90:r[11]===''?null:Math.round(r[11]*60)});
+async function sheetGet(u){const r=await fetch(u);const j=await r.json();if(!j.ok)throw Error(j.error||'sheet error');return j.rows}
+async function sheetSend(rec){const r=await fetch(cfg.sheet,{method:'POST',body:JSON.stringify(rec)});const j=await r.json();if(!j.ok)throw Error(j.error||'sheet error')}
+async function flush(){const q=store.get('rc_queue',[]),left=[];for(const r of q){try{await sheetSend(r)}catch(e){left.push(r)}}store.set('rc_queue',left);return left.length}
+async function pull(){if(!okUrl(cfg.sheet)){sheetRows=null;syncMsg=cfg.sheet?'That Google Sheet link doesn\'t look right — it should end in /exec.':'';drawHist();return}
+ syncMsg='Syncing with Google Sheets…';drawHist();
+ try{const n=await flush();sheetRows=(await sheetGet(cfg.sheet)).map(rowToRec);syncMsg=`Synced with Google Sheets · ${sheetRows.length} session${sheetRows.length===1?'':'s'}${n?` · ${n} still waiting to send`:''}`}
+ catch(e){const n=store.get('rc_queue',[]).length;syncMsg=`Couldn't reach your Google Sheet${n?` — ${n} session${n===1?'':'s'} kept on this device and will be sent next time`:''}.`}
+ drawHist()}
+function allHist(){const loc=store.get('rc_hist',[]);if(!sheetRows)return loc;const ids=new Set(sheetRows.map(r=>r.id));return[...sheetRows,...loc.filter(r=>!ids.has(r.id||r.at))].sort((a,b)=>b.at-a.at)}
+$('bTest').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if(!okUrl(u)){st.textContent='Paste the web app URL from Apps Script — it starts with https://script.google.com/ and ends in /exec.';return}
+ st.textContent='Testing…';try{const rows=await sheetGet(u);st.textContent=`Connected. The sheet has ${rows.length} session${rows.length===1?'':'s'}. Tap Save to keep this link.`}catch(e){st.textContent='Couldn\'t connect. Check the deployment is a Web app with access set to "Anyone", and that this page is opened from your GitHub Pages address (the Claude preview blocks it).'}};
+$('bLink').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if(!okUrl(u)){st.textContent='Add your Google Sheet link first.';return}
+ const link=location.origin+location.pathname+'?sheet='+encodeURIComponent(u);try{await navigator.clipboard.writeText(link);st.textContent='Copied. Bookmark this link in Bluefy: '+link}catch(e){st.textContent='Bookmark this link in Bluefy: '+link}};
+
+/* ---------- settings ---------- */
+function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
+$('bSet').onclick=openSet;$('bSetX').onclick=()=>$('set').hidden=true;
+$('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim()};store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
+$('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b){say('');start(b.dataset.w)}});
+
+drawZones();drawCards();drawHist();pull();
+if(!navigator.bluetooth)note('This browser has no Bluetooth access. On iPhone or iPad, open this page in the free Bluefy browser app; on Android or a computer, use Chrome or Edge. Demo mode works anywhere.');
+}
+</script>
+</body>
+</html>
