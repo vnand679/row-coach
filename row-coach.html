@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Row Coach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -12,32 +12,37 @@
    PICTURE: the live heart-rate band, filled in the colour of the zone you're in
    COLOUR and TYPE: deep water ground, zone colours as the only accents; Barlow Condensed numerals
    LAYOUT: one column on phones, metrics grid + chart side by side on iPad landscape */
-:root{color-scheme:dark;--bg:#071a26;--bg2:#0d2636;--bg3:#143347;--ink:#eaf4fa;--mut:#8eaabb;--line:#21465d;
---z1:#7d93a6;--z2:#2fcf86;--z3:#f2c230;--z4:#ff8a3d;--z5:#ff4d5e;--acc:#5ec8ff}
+:root{color-scheme:light;--bg:#f6f4ef;--bg2:#ffffff;--bg3:#e9eff2;--ink:#0f2230;--ink2:#2f4553;--mut:#5d707c;--line:#d6dee3;--acc:#0b6fbf;--onacc:#ffffff;
+--hdr:rgba(246,244,239,.94);--wbg:#fff3d6;--wbd:#e6c372;--wink:#5f4100;--endbg:#fde7ea;--endbd:#efa3ad;--endink:#9e1428;--z0:#c3ccd2;
+--z1:#9aa9b6;--z2:#27b673;--z3:#f2bb12;--z4:#f57c22;--z5:#e9394d;--hrline:#0f2230;--pw:rgba(11,111,191,.45);--shadow:0 1px 2px rgba(15,34,48,.06),0 4px 14px rgba(15,34,48,.05)}
+:root[data-th=dark]{color-scheme:dark;--bg:#071a26;--bg2:#0d2636;--bg3:#143347;--ink:#eaf4fa;--ink2:#c5d9e5;--mut:#8eaabb;--line:#21465d;--acc:#5ec8ff;--onacc:#04202f;
+--hdr:rgba(7,26,38,.94);--wbg:#3a2a10;--wbd:#6b4d14;--wink:#ffe2a8;--endbg:#4a1d26;--endbd:#7a2a38;--endink:#ffd6dc;--z0:#4b6576;
+--z1:#7d93a6;--z2:#2fcf86;--z3:#f2c230;--z4:#ff8a3d;--z5:#ff4d5e;--hrline:#ffffff;--pw:rgba(94,200,255,.35);--shadow:none}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0;font-weight:700}
 button,select,input{font:inherit;color:inherit}
 button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);padding:0 16px;cursor:pointer;font-weight:600}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button.pri{background:var(--acc);color:#04202f;border-color:var(--acc)}
+button.pri{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
 .num{font-family:"Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 .wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,14px)}
 [hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script>try{const t=(JSON.parse(localStorage.getItem('rc_cfg')||'{}').theme)||'light';if(t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.th='dark'}catch(e){}</script>
 </head>
 <body>
 
 <style>
-header{position:sticky;top:0;z-index:5;background:rgba(7,26,38,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header{position:sticky;top:0;z-index:5;background:var(--hdr);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-block:10px}
 header h1{font-size:28px;margin-right:auto}
 .chip{display:inline-flex;align-items:center;gap:8px}
-.dot{width:10px;height:10px;border-radius:50%;background:#4b6576;flex:none}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--z0);flex:none}
 .chip.on .dot{background:var(--z2);box-shadow:0 0 8px var(--z2)}
 .chip.wait .dot{background:var(--z3)}
-#msg{margin:12px auto 0;padding:12px 14px;border-radius:10px;background:#3a2a10;border:1px solid #6b4d14;color:#ffe2a8;max-width:1240px}
+#msg{margin:12px auto 0;padding:12px 14px;border-radius:10px;background:var(--wbg);border:1px solid var(--wbd);color:var(--wink);max-width:1240px}
 </style>
 <header><div class="wrap">
   <h1>Row Coach</h1>
@@ -57,10 +62,10 @@ header h1{font-size:28px;margin-right:auto}
 .zr .bar{height:12px;border-radius:6px}
 .zr .num{font-size:18px;text-align:right}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-.card{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+.card{box-shadow:var(--shadow);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
 .card h3{font-size:26px}
 .card .tag{font-size:13px;color:var(--mut)}
-.card p{margin:0;color:#c5d9e5;font-size:15px}
+.card p{margin:0;color:var(--ink2);font-size:15px}
 .card .row{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}
 .card .row select{flex:1;min-height:44px;border-radius:10px;background:var(--bg3);border:1px solid var(--line);padding:0 10px}
 .card .row button{flex:1}
@@ -98,53 +103,91 @@ td.r,th.r{text-align:right}
 .phase h2{font-size:clamp(30px,5vw,46px)}
 .phase .sub{color:var(--mut);font-size:15px}
 .phase .cd{font-size:clamp(46px,8vw,72px);line-height:.9;text-align:right}
+.links{display:inline-flex;gap:12px;margin-left:10px}
+.links button{min-height:30px;padding:0 10px;font-size:13px;font-weight:500;background:none;border-color:var(--line);display:inline-flex;gap:6px;align-items:center}
+.links .on .dot{background:var(--z2)}
 .prog{height:10px;background:var(--bg3);border-radius:5px;margin:12px 0 14px;display:flex;overflow:hidden;gap:2px}
-.prog i{display:block;height:100%;background:#2b5269;position:relative}
+.prog i{display:block;height:100%;background:var(--line);position:relative}
 .prog i b{position:absolute;inset:0 auto 0 0;background:var(--acc)}
-.liveg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+.liveg{display:grid;grid-template-columns:1fr;gap:12px}
+.lc,.rc{display:contents}
+.hrbox{order:1}.mg{order:2}.fig{order:3}.ctl{order:4}
 .hrbox{border-radius:16px;padding:16px 18px;background:var(--bg3);display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;align-items:center;transition:background .6s}
 .hrbox .big{font-size:clamp(72px,13vw,120px);line-height:.85;grid-row:span 2}
-.hrbox .zl{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:30px;font-weight:700}
+.hrbox .zl{font-family:"Barlow Condensed",Barlow,sans-serif;font-size:30px;font-weight:700;line-height:1.05}
 .hrbox .tip{font-size:17px;font-weight:600}
 .hrbox.dark{color:#04202f}
-.mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-.m{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.zbar{grid-column:1/-1;position:relative;display:flex;gap:3px;height:30px;margin-top:10px}
+.zbar span{flex:1;border-radius:6px;background:rgba(127,160,180,.18);display:grid;place-items:center;font:600 13px Barlow,sans-serif;opacity:.85}
+.zbar span.t{background:rgba(255,255,255,.32);outline:2px solid currentColor;outline-offset:-2px}
+.hrbox.dark .zbar span{background:rgba(0,0,0,.12)}.hrbox.dark .zbar span.t{background:rgba(255,255,255,.4)}
+.zbar i{position:absolute;top:-7px;bottom:-7px;width:6px;margin-left:-3px;border-radius:3px;background:currentColor;box-shadow:0 0 0 2px rgba(255,255,255,.5);transition:left .8s}
+.mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.m{box-shadow:var(--shadow);background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .m .l{font-size:13px;color:var(--mut)}
 .m .v{font-size:clamp(34px,6vw,48px);line-height:1}
-.m.warn{border-color:var(--z4)}
-.fig{position:relative;min-height:300px;background:var(--bg2);border:1px solid var(--line);border-radius:14px}
+.m.warn{border-color:var(--z4);box-shadow:inset 0 0 0 1px var(--z4)}
+.m .tg{font-size:13px;color:var(--mut)}
+.fig{position:relative;min-height:220px;background:var(--bg2);border:1px solid var(--line);border-radius:14px}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 .fig .lg{position:absolute;top:8px;left:12px;font-size:13px;color:var(--mut)}
-.ctl{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}#live .ctl{margin-top:0}
 .ctl button{flex:1}
-#bEnd{background:#4a1d26;border-color:#7a2a38}
-@media(max-width:860px){.liveg{grid-template-columns:1fr}.fig{min-height:220px}}
+#bEnd{background:var(--endbg);border-color:var(--endbd);color:var(--endink)}
+/* iPad landscape cockpit: whole session on one screen, no scrolling */
+@media (min-width:900px) and (orientation:landscape){
+ body.living{overflow:hidden}
+ body.living header,body.living #msg{display:none}
+ body.living #live{max-width:none;height:100vh;height:100dvh;display:flex;flex-direction:column;
+  padding:max(14px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left))}
+ body.living .phase h2{font-size:min(6vh,46px)}
+ body.living .phase .cd{font-size:min(12vh,96px)}
+ body.living .prog{margin:10px 0 14px;flex:none}
+ body.living .liveg{flex:1;min-height:0;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}
+ body.living .lc,body.living .rc{display:grid;min-height:0;gap:14px}
+ body.living .lc{grid-template-rows:auto minmax(0,1fr)}
+ body.living .rc{grid-template-rows:minmax(0,1fr) auto}
+ body.living .hrbox{padding:18px 22px}
+ body.living .hrbox .big{font-size:min(20vh,170px)}
+ body.living .hrbox .zl{font-size:min(5vh,40px)}
+ body.living .hrbox .tip{font-size:min(3vh,22px)}
+ body.living .fig{min-height:0}
+ body.living .mg{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}
+ body.living .m{display:flex;flex-direction:column;justify-content:space-between;padding:12px 16px}
+ body.living .m .l{font-size:min(2.4vh,17px)}
+ body.living .m .v{font-size:min(10vh,84px)}
+ body.living .ctl button{min-height:52px}
+}
+@media (prefers-reduced-motion:reduce){.zbar i{transition:none}}
 </style>
 <main class="wrap" id="live" hidden>
   <div class="phase">
-    <div><div class="sub" id="pSub">Session</div><h2 id="pName">Warm-up</h2><div class="sub" id="pTarget"></div></div>
+    <div><div class="sub"><span id="pSub">Session</span><span class="links"><button id="lRow"><span class="dot"></span>Rower</button><button id="lHR"><span class="dot"></span>Heart rate</button></span></div><h2 id="pName">Warm-up</h2><div class="sub" id="pTarget"></div></div>
     <div class="cd num" id="pCd">0:00</div>
   </div>
   <div class="prog" id="prog"></div>
   <div class="liveg">
-    <div>
+    <div class="lc">
       <div class="hrbox" id="hrBox">
         <div class="big num" id="vHR">--</div>
         <div class="zl" id="vZone">No heart rate</div>
         <div class="tip" id="vTip">Broadcast HR from your Garmin and tap Connect heart rate</div>
+        <div class="zbar" id="zBar" hidden><span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span>Z5</span><i id="zMark"></i></div>
       </div>
+      <div class="fig"><canvas id="cv"></canvas><div class="lg">Heart rate over zones · faint line: power</div></div>
+    </div>
+    <div class="rc">
       <div class="mg">
         <div class="m"><div class="l">Pace /500 m</div><div class="v num" id="vPace">--</div></div>
-        <div class="m" id="mSpm"><div class="l">Stroke rate</div><div class="v num" id="vSpm">--</div></div>
+        <div class="m" id="mSpm"><div class="l">Stroke rate <span class="tg" id="vSpmT"></span></div><div class="v num" id="vSpm">--</div></div>
         <div class="m"><div class="l">Power (W)</div><div class="v num" id="vW">--</div></div>
         <div class="m"><div class="l">Distance (m)</div><div class="v num" id="vDist">0</div></div>
         <div class="m"><div class="l">Elapsed</div><div class="v num" id="vTime">0:00</div></div>
         <div class="m"><div class="l">Avg pace</div><div class="v num" id="vAvg">--</div></div>
       </div>
+      <div class="ctl"><button id="bPause">Pause</button><button id="bSkip">Skip</button><button id="bEnd">End session</button></div>
     </div>
-    <div class="fig"><canvas id="cv"></canvas><div class="lg">Heart rate over zones · faint line: power</div></div>
   </div>
-  <div class="ctl"><button id="bPause">Pause</button><button id="bSkip">Skip segment</button><button id="bEnd">End session</button></div>
 </main>
 
 <style>
@@ -183,7 +226,7 @@ td.r,th.r{text-align:right}
 #set small{color:var(--mut)}
 </style>
 <div id="set" hidden><form id="setF">
-  <h3>Settings <small style="font:500 13px Barlow,sans-serif;color:var(--mut)">version 6</small></h3>
+  <h3>Settings <small style="font:500 13px Barlow,sans-serif;color:var(--mut)">version 8</small></h3>
   <label>Age<input type="number" id="sAge" min="12" max="90" inputmode="numeric"></label>
   <label>Max heart rate (leave blank to estimate from age)<input type="number" id="sMax" min="100" max="230" inputmode="numeric"></label>
   <label>Resting heart rate (optional — if set, zones use heart-rate reserve)<input type="number" id="sRest" min="30" max="100" inputmode="numeric"></label>
@@ -191,6 +234,7 @@ td.r,th.r{text-align:right}
   <label>Google Sheet link (the web app URL ending in /exec)<input type="url" id="sSheet" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
   <div class="ctl" style="margin-top:-4px"><button type="button" id="bTest">Test connection</button><button type="button" id="bLink">Copy bookmark link</button></div>
   <small id="sheetSt" style="overflow-wrap:anywhere">Sessions are sent to your sheet when you tap Save. Bookmark the link from "Copy bookmark link" so the app reconnects even after you clear browser data.</small>
+  <label>Colour scheme<select id="sTheme" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);padding:0 10px;font-size:16px"><option value="light">Light</option><option value="dark">Dark</option><option value="auto">Match my device</option></select></label>
   <label class="ck"><input type="checkbox" id="sVoice"> Spoken cues</label>
   <div style="display:grid;gap:8px"><b style="font-size:15px">Bluetooth check</b><small>Lists what the rower monitor offers over Bluetooth and records a few seconds of its data, so the app can be matched to it.</small>
   <div class="ctl" style="margin:0"><button type="button" id="bDiag">Run Bluetooth check</button><button type="button" id="bDiagCopy" hidden>Copy result</button></div>
@@ -203,11 +247,11 @@ td.r,th.r{text-align:right}
 <script>
 {
 const $=id=>document.getElementById(id);
-const ZC=['#4b6576','var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)'];
-const ZH=['#4b6576','#7d93a6','#2fcf86','#f2c230','#ff8a3d','#ff4d5e'];
+const ZC=['var(--z0)','var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)'];
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const ZN=['Below Z1','Zone 1 · easy','Zone 2 · aerobic','Zone 3 · tempo','Zone 4 · threshold','Zone 5 · VO₂ max'];
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let cfg=Object.assign({age:37,hrmax:0,rest:0,z2pace:'',voice:true,spmX2:false,sheet:''},store.get('rc_cfg',{}));
+let cfg=Object.assign({age:37,hrmax:0,rest:0,z2pace:'',voice:true,spmX2:false,sheet:'',theme:'light'},store.get('rc_cfg',{}));
 const fmt=s=>{if(s==null||!isFinite(s))return'--';s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -239,7 +283,7 @@ const W={
  free:{name:'Free row',cls:'fr',tag:'Just row',desc:'No plan, open-ended. Live metrics, zones and a summary at the end.',segs:()=>[S('Free row',0,'open')]}
 };
 function drawCards(){$('cards').innerHTML=Object.entries(W).map(([k,w])=>{const t=w.opts?'':` · ${Math.round(w.segs().reduce((a,s)=>a+s.d,0)/60)} min`;
- return`<div class="card ${w.cls}"><div class="tag">${w.tag}${k==='free'?'':t}</div><h3>${w.name}</h3><p>${w.desc}</p><div class="row">${w.opts?`<select id="o_${k}" aria-label="Zone 2 minutes">${w.opts.map(o=>`<option value="${o}"${o===45?' selected':''}>${o} min in zone 2</option>`).join('')}</select>`:''}<button class="pri" data-w="${k}">Start</button></div></div>`}).join('')}
+ return`<div class="card ${w.cls}"><div class="tag">${w.tag}${k==='free'?'':t}</div><h3>${w.name}</h3><p>${w.desc}</p><div class="row">${w.opts?`<select id="o_${k}" aria-label="Zone 2 minutes">${w.opts.map(o=>`<option value="${o}"${o===45?' selected':''}>${o} min</option>`).join('')}</select>`:''}<button class="pri" data-w="${k}">Start</button></div></div>`}).join('')}
 
 /* ---------- Bluetooth: FTMS rower (0x1826 / Rower Data 0x2AD1) + HR (0x180D) ---------- */
 const R={dev:null,data:{},lastAt:0},H={dev:null,hr:null,lastAt:0};
@@ -327,7 +371,7 @@ function start(k){const w=W[k];const m=w.opts?+$('o_'+k).value:0;const segs=w.se
  if(!$('demo').checked&&!(R.dev&&R.dev.gatt.connected)){note('Rower not connected — starting anyway. Connect it any time from the top bar, or tick Demo mode to try things out.')}
  sess={k,name:w.opts?`${w.name} · ${m} min`:w.name,segs,si:0,st:0,t:0,smp:[],d0:null,dLast:0,dAdd:0,paused:false,demo:$('demo').checked,startAt:Date.now(),off:{hi:0,lo:0,spm:0},lastCue:-99,said:{}};
  demo={hr:72,dist:0,w:60};
- $('home').hidden=true;$('sum').hidden=true;$('live').hidden=false;window.scrollTo(0,0);
+ document.body.classList.add('living');$('home').hidden=true;$('sum').hidden=true;$('live').hidden=false;window.scrollTo(0,0);
  $('prog').innerHTML=segs.map(s=>`<i style="flex:${s.d||1}"><b></b></i>`).join('');
  try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(l=>wake=l).catch(()=>{})}catch(e){}
  announce();let last=performance.now();timer=setInterval(()=>{const now=performance.now(),dt=Math.min(5,(now-last)/1000);last=now;if(!sess.paused)tick(dt)},500)}
@@ -370,22 +414,26 @@ function coach(s,hr,spm,pace){const t=T[s.k],left=s.d?s.d-sess.st:null,b=bounds(
 function render(hr,spm,w,pace,dist){const s=seg();
  $('pCd').textContent=s.d?fmt(s.d-sess.st):fmt(sess.st);
  const bx=$('hrBox'),z=sess.z;$('vHR').textContent=hr||'--';$('vZone').textContent=hr?ZN[z]:'No heart rate';$('vTip').textContent=sess.tip||'';
- bx.style.background=hr?ZH[z]:'';bx.classList.toggle('dark',!!hr&&z>=2);
+ bx.style.background=hr?`var(--z${z})`:'';bx.classList.toggle('dark',!!hr&&z>=2);
+ {const zb=$('zBar'),t=T[s.k];zb.hidden=!hr;if(hr){const b=bounds(),M=hrMax(),lo=b[0],pos=Math.max(0,Math.min(100,(hr-lo)/(M-lo)*100));
+  const sp=zb.children;for(let z=1;z<=5;z++){sp[z-1].classList.toggle('t',!!t.z&&z>=t.z[0]&&z<=t.z[1]);sp[z-1].style.flex=((z<5?b[z]:M)-b[z-1])||1}$('zMark').style.left=pos+'%'}
+  $('vSpmT').textContent=t.spm?`· target ${t.spm[0]}–${t.spm[1]}`:'';
+  $('lRow').classList.toggle('on',!!(sess.demo||R.dev&&R.dev.gatt.connected));$('lHR').classList.toggle('on',!!hr)}
  $('vPace').textContent=fmt(pace);$('vSpm').textContent=spm?Math.round(spm):'--';$('vW').textContent=w||'--';$('vDist').textContent=Math.round(dist);
  $('vTime').textContent=fmt(sess.t);$('vAvg').textContent=dist>20?fmt(500*sess.t/dist):'--';
  const bars=$('prog').children;for(let i=0;i<bars.length;i++){bars[i].firstChild.style.width=(i<sess.si?100:i>sess.si?0:(s.d?Math.min(100,sess.st/s.d*100):100))+'%'}
  draw()}
 function draw(){const c=$('cv');const W_=c.clientWidth,H_=c.clientHeight;if(!W_)return;const r=devicePixelRatio||1;c.width=W_*r;c.height=H_*r;const g=c.getContext('2d');g.scale(r,r);
  const b=bounds(),M=hrMax(),lo=Math.round(b[0]*.85),top=M+5,y=v=>H_-24-(v-lo)/(top-lo)*(H_-52),pad=36;
- const edges=[lo,...b,top];for(let z=0;z<6;z++){g.fillStyle=ZH[z]+'22';g.fillRect(pad,y(edges[z+1]),W_-pad-8,y(edges[z])-y(edges[z+1]))}
- g.fillStyle='#8eaabb';g.font='12px Barlow, sans-serif';b.forEach(v=>g.fillText(v,4,y(v)+4));
+ const edges=[lo,...b,top];for(let z=0;z<6;z++){g.fillStyle=cssv('--z'+z);g.globalAlpha=.16;g.fillRect(pad,y(edges[z+1]),W_-pad-8,y(edges[z])-y(edges[z+1]))}g.globalAlpha=1;
+ const mut=cssv('--mut');g.fillStyle=mut;g.font='12px Barlow, sans-serif';b.forEach(v=>g.fillText(v,4,y(v)+4));
  const sm=sess?sess.smp:[];if(sm.length<2)return;const n=sm.length,x=i=>pad+(i/(n-1))*(W_-pad-8);
- const mw=Math.max(...sm.map(p=>p.w||0));if(mw>0){g.strokeStyle='rgba(94,200,255,.35)';g.lineWidth=1.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.w){on=0;return}const yy=H_-24-p.w/mw*(H_-60);on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke()}
- g.strokeStyle='#ffffff';g.lineWidth=2.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.hr){on=0;return}const yy=y(Math.max(lo,Math.min(top,p.hr)));on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke();
- g.fillStyle='#8eaabb';g.fillText(fmt(sm[n-1].t),W_-48,H_-6);g.fillText('0:00',pad,H_-6)}
+ const mw=Math.max(...sm.map(p=>p.w||0));if(mw>0){g.strokeStyle=cssv('--pw');g.lineWidth=1.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.w){on=0;return}const yy=H_-24-p.w/mw*(H_-60);on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke()}
+ g.strokeStyle=cssv('--hrline');g.lineWidth=2.5;g.beginPath();let on=0;sm.forEach((p,i)=>{if(!p.hr){on=0;return}const yy=y(Math.max(lo,Math.min(top,p.hr)));on?g.lineTo(x(i),yy):g.moveTo(x(i),yy);on=1});g.stroke();
+ g.fillStyle=mut;g.fillText(fmt(sm[n-1].t),W_-48,H_-6);g.fillText('0:00',pad,H_-6)}
 const roC=new ResizeObserver(()=>draw());roC.observe($('cv'));
 $('bPause').onclick=()=>{sess.paused=!sess.paused;$('bPause').textContent=sess.paused?'Resume':'Pause';if(sess.paused)say('Paused')};
-$('bSkip').onclick=()=>next();
+$('bSkip').onclick=()=>next();$('lRow').onclick=()=>$('bRow').click();$('lHR').onclick=()=>$('bHR').click();
 let endArm=0;$('bEnd').onclick=()=>{if(Date.now()-endArm<3000){finish()}else{endArm=Date.now();$('bEnd').textContent='Tap again to end';setTimeout(()=>$('bEnd').textContent='End session',3000)}};
 
 /* ---------- summary & feedback ---------- */
@@ -412,7 +460,7 @@ function analyse(x){const sm=x.smp,b=bounds(),M=hrMax(),hrs=sm.filter(p=>p.hr);c
  if(A.maxHR&&A.maxHR>M)A.fb.push(['',`You hit ${A.maxHR} bpm, above your set max of ${M}. Update max HR in Settings so zones are accurate.`]);
  return A}
 function finish(){clearInterval(timer);try{wake&&wake.release()}catch(e){}say('Session complete');
- last={x:sess,a:analyse(sess)};sess=null;const {x,a}=last;$('live').hidden=true;$('sum').hidden=false;window.scrollTo(0,0);
+ document.body.classList.remove('living');last={x:sess,a:analyse(sess)};sess=null;const {x,a}=last;$('live').hidden=true;$('sum').hidden=false;window.scrollTo(0,0);
  $('sTitle').textContent=`${x.name}: ${Math.round(a.dist)} m in ${fmt(a.dur)}`;$('sWhen').textContent=new Date(x.startAt).toLocaleString();
  $('sFb').innerHTML=a.fb.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('');
  const st=[['Avg pace',fmt(a.pace)],['Avg power',a.avgW?Math.round(a.avgW)+' W':'--'],['Avg rate',a.avgSpm?Math.round(a.avgSpm)+' spm':'--'],['Avg HR',a.avgHR?Math.round(a.avgHR):'--'],['Max HR',a.maxHR||'--'],['Time ≥90% max',a.hasHR?fmt(a.t90):'--']];
@@ -449,12 +497,13 @@ $('bLink').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if
  const link=location.origin+location.pathname+'?sheet='+encodeURIComponent(u);try{await navigator.clipboard.writeText(link);st.textContent='Copied. Bookmark this link in Bluefy: '+link}catch(e){st.textContent='Bookmark this link in Bluefy: '+link}};
 
 /* ---------- settings ---------- */
-function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
+function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sTheme').value=cfg.theme||'light';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
 $('bSet').onclick=openSet;$('bDiag').onclick=()=>diag();$('bDiagCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diagOut').textContent);$('bDiagCopy').textContent='Copied'}catch(e){$('bDiagCopy').textContent='Select the text and copy'}};$('bSetX').onclick=()=>$('set').hidden=true;
-$('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim()};store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
+$('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim(),theme:$('sTheme').value};applyTheme();store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b){say('');start(b.dataset.w)}});
 
-drawZones();drawCards();drawHist();pull();
+function applyTheme(){const t=cfg.theme||'light';const d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.th='dark';else delete document.documentElement.dataset.th;draw()}
+applyTheme();drawZones();drawCards();drawHist();pull();
 if(!navigator.bluetooth)note('This browser has no Bluetooth access. On iPhone or iPad, open this page in the free Bluefy browser app; on Android or a computer, use Chrome or Edge. Demo mode works anywhere.');
 }
 </script>
