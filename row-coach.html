@@ -259,13 +259,15 @@ function parseRower(dv){const d={},n=dv.byteLength;let i=2;const f=dv.getUint16(
  if(f&1024)i+=1;
  if((f&2048)&&has(2)){d.el=dv.getUint16(i,true);i+=2}
  return d}
-const SVC=[0x1826,0x180A,0x180D,0x1818,0x1816,0x180F,0x1814,0xFFF0,0xFFE0,0xFFB0,0xFFC0,0xFF00,0x00FF,0xFEE0,'6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
-const errTxt=e=>{if(!e)return'unknown error';const t=[e.name,e.message].filter(x=>x&&x!=='Error').join(': ');return t||String(e)};
+const U=x=>typeof x==='number'?'0000'+x.toString(16).padStart(4,'0')+'-0000-1000-8000-00805f9b34fb':x;
+const SVC_RAW=[0x1826,0x180A,0x180D,0x1818,0x1816,0x180F,0x1814,0xFFF0,0xFFE0,0xFFB0,0xFFC0,0xFF00,0x00FF,0xFEE0,'6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455'];const SVC=SVC_RAW.map(U);
+const errTxt=e=>{if(!e)return'unknown error';if(typeof e!=='object')return'browser error '+e;const t=[e.name,e.message].filter(x=>x&&x!=='Error').join(': ');return t||String(e)};
 let rStep='';
+async function pick(list,log){let last;for(const o of list){try{return await navigator.bluetooth.requestDevice(o)}catch(e){last=e;if(e&&e.name==='NotFoundError')throw e;log&&log('  picker attempt failed: '+errTxt(e))}}throw last}
+const ALL=()=>[{acceptAllDevices:true,optionalServices:SVC},{acceptAllDevices:true,optionalServices:[U(0x1826),U(0x180a),U(0xfff0),U(0xffe0)]},{acceptAllDevices:true,optionalServices:[U(0x1826)]},{acceptAllDevices:true}];
 async function connectRower(all){if(!btOK())return;
  try{setChip('bRow','wait','Searching…');rStep='choosing the device';
-  const opt=all?{acceptAllDevices:true,optionalServices:SVC}:{filters:[{services:[0x1826]},{namePrefix:'JOROTO'},{namePrefix:'Joroto'},{namePrefix:'MR'},{namePrefix:'FS-'}],optionalServices:SVC};
-  const dev=await navigator.bluetooth.requestDevice(opt);R.dev=dev;
+  const dev=await pick(all?ALL():[{filters:[{services:[U(0x1826)]}],optionalServices:SVC},{filters:[{services:[U(0x1826)]}]},...ALL()]);R.dev=dev;
   dev.addEventListener('gattserverdisconnected',()=>{setChip('bRow','','Rower lost — tap to reconnect');if(sess)say('Rower disconnected')});
   await gattRower();note('')
  }catch(e){setChip('bRow','','Connect rower');const t=errTxt(e);
@@ -273,16 +275,16 @@ async function connectRower(all){if(!btOK())return;
   else if(e&&e.name==='NotFoundError'&&rStep==='choosing the device')note('No rower picked. Wake the monitor (press a button or take a stroke) and try again. Still not listed? Hold "Connect rower" for 1 second to list every Bluetooth device.');
   else note(`Rower connection failed while ${rStep} (${t}). ${rStep==='finding the rower data service'?'This monitor may not use the standard fitness-machine format. ':''}Check: the monitor is awake and has fresh batteries; the Kinomap or JOROTO app is fully closed; the monitor isn't paired in iPhone Settings › Bluetooth. Then try again, or run "Bluetooth check" in Settings and send me the result.`)}}
 async function gattRower(){setChip('bRow','wait','Connecting…');rStep='connecting';const srv=await R.dev.gatt.connect();
- rStep='finding the rower data service';const fs=await srv.getPrimaryService(0x1826);const ch=await fs.getCharacteristic(0x2AD1);
+ rStep='finding the rower data service';const fs=await srv.getPrimaryService(U(0x1826));const ch=await fs.getCharacteristic(U(0x2ad1));
  rStep='starting the data feed';ch.addEventListener('characteristicvaluechanged',e=>{const d=parseRower(e.target.value);if(cfg.spmX2&&d.spm!=null)d.spm*=2;Object.assign(R.data,d);R.lastAt=Date.now();if(d.hr&&!H.dev)H.hr=d.hr,H.lastAt=Date.now()});
  await ch.startNotifications();
- try{const cp=await fs.getCharacteristic(0x2AD9);await cp.startNotifications();await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
+ try{const cp=await fs.getCharacteristic(U(0x2ad9));await cp.startNotifications();await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
  setChip('bRow','on',(R.dev.name||'Rower')+' connected')}
 const hex=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).map(b=>b.toString(16).padStart(2,'0')).join(' ');
 const sid=u=>{const m=/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(u);return m?'0x'+m[1].toUpperCase():u};
 async function diag(){const out=$('diagOut'),L=[];const log=t=>{L.push(t);out.textContent=L.join('\n')};out.hidden=false;$('bDiagCopy').hidden=false;
  if(!navigator.bluetooth){log('No Web Bluetooth in this browser. Use Bluefy.');return}
- let dev;try{log('Pick the rower monitor from the list (wake it first)…');dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC})}catch(e){log('Picker: '+errTxt(e));return}
+ let dev;try{log('Pick the rower monitor from the list (wake it first)…');dev=await pick(ALL(),log)}catch(e){log('Picker: '+errTxt(e)+'. Did a list of devices appear? If not, check iPhone Settings › Bluefy › Bluetooth is on, and that Bluetooth is on in Control Centre.');return}
  log(`Device: ${dev.name||'(no name)'}  id ${dev.id}`);
  if(R.dev&&R.dev.id===dev.id&&R.dev.gatt.connected){try{R.dev.gatt.disconnect()}catch(e){}}
  let srv;try{srv=await dev.gatt.connect();log('Connected: yes')}catch(e){log('Connect failed: '+errTxt(e));return}
@@ -298,12 +300,12 @@ async function diag(){const out=$('diagOut'),L=[];const log=t=>{L.push(t);out.te
  try{dev.gatt.disconnect()}catch(e){}log('\nDone. Tap "Copy result" and paste it to Claude.')}
 
 const GARMIN='On your Garmin, turn on Broadcast Heart Rate: hold the menu button and pick Settings › Sensors & Accessories (or Health & Wellness) › Wrist Heart Rate › Broadcast Heart Rate, or use the broadcast icon in the controls menu. Keep the watch screen on the broadcast page, then tap Connect heart rate.';
-async function hrGatt(){const dev=H.dev;setChip('bHR','wait','Connecting…');const srv=await dev.gatt.connect();const ch=await(await srv.getPrimaryService(0x180D)).getCharacteristic(0x2A37);
+async function hrGatt(){const dev=H.dev;setChip('bHR','wait','Connecting…');const srv=await dev.gatt.connect();const ch=await(await srv.getPrimaryService(U(0x180d))).getCharacteristic(U(0x2a37));
  ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;H.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);H.lastAt=Date.now()});
  await ch.startNotifications();H.tries=0;setChip('bHR','on',(dev.name||'Heart rate')+' connected')}
 async function connectHR(){if(!btOK())return;
  if(H.dev&&!H.dev.gatt.connected){try{await hrGatt();return}catch(e){}}
- try{setChip('bHR','wait','Searching…');const dev=await navigator.bluetooth.requestDevice({filters:[{services:[0x180D]}]});H.dev=dev;H.tries=0;
+ try{setChip('bHR','wait','Searching…');const dev=await navigator.bluetooth.requestDevice({filters:[{services:[U(0x180d)]}]});H.dev=dev;H.tries=0;
   dev.addEventListener('gattserverdisconnected',()=>{H.hr=null;setChip('bHR','','HR lost — tap to reconnect');
    if(sess&&H.tries<3){H.tries++;setTimeout(()=>hrGatt().catch(()=>{}),2000)}else if(sess)say('Heart rate disconnected')});
   await hrGatt();note('')
