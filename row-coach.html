@@ -192,6 +192,9 @@ td.r,th.r{text-align:right}
   <div class="ctl" style="margin-top:-4px"><button type="button" id="bTest">Test connection</button><button type="button" id="bLink">Copy bookmark link</button></div>
   <small id="sheetSt" style="overflow-wrap:anywhere">Sessions are sent to your sheet when you tap Save. Bookmark the link from "Copy bookmark link" so the app reconnects even after you clear browser data.</small>
   <label class="ck"><input type="checkbox" id="sVoice"> Spoken cues</label>
+  <div style="display:grid;gap:8px"><b style="font-size:15px">Bluetooth check</b><small>Lists what the rower monitor offers over Bluetooth and records a few seconds of its data, so the app can be matched to it.</small>
+  <div class="ctl" style="margin:0"><button type="button" id="bDiag">Run Bluetooth check</button><button type="button" id="bDiagCopy" hidden>Copy result</button></div>
+  <pre id="diagOut" hidden style="background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;margin:0"></pre></div>
   <label class="ck"><input type="checkbox" id="sSpm"> Stroke rate shows half what you row (tick to double it)</label>
   <small>The estimate is 208 − 0.7 × age. A max you've actually seen in a hard test is better: set it here once you have one.</small>
   <div class="ctl"><button class="pri" type="submit">Save</button><button type="button" id="bSetX">Cancel</button></div>
@@ -256,21 +259,44 @@ function parseRower(dv){const d={},n=dv.byteLength;let i=2;const f=dv.getUint16(
  if(f&1024)i+=1;
  if((f&2048)&&has(2)){d.el=dv.getUint16(i,true);i+=2}
  return d}
+const SVC=[0x1826,0x180A,0x180D,0x1818,0x1816,0x180F,0x1814,0xFFF0,0xFFE0,0xFFB0,0xFFC0,0xFF00,0x00FF,0xFEE0,'6e400001-b5a3-f393-e0a9-e50e24dcca9e','49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+const errTxt=e=>{if(!e)return'unknown error';const t=[e.name,e.message].filter(x=>x&&x!=='Error').join(': ');return t||String(e)};
+let rStep='';
 async function connectRower(all){if(!btOK())return;
- try{setChip('bRow','wait','Searching…');
-  const opt=all?{acceptAllDevices:true,optionalServices:[0x1826,0x180A]}:{filters:[{services:[0x1826]},{namePrefix:'JOROTO'},{namePrefix:'MR'}],optionalServices:[0x1826,0x180A]};
+ try{setChip('bRow','wait','Searching…');rStep='choosing the device';
+  const opt=all?{acceptAllDevices:true,optionalServices:SVC}:{filters:[{services:[0x1826]},{namePrefix:'JOROTO'},{namePrefix:'Joroto'},{namePrefix:'MR'},{namePrefix:'FS-'}],optionalServices:SVC};
   const dev=await navigator.bluetooth.requestDevice(opt);R.dev=dev;
   dev.addEventListener('gattserverdisconnected',()=>{setChip('bRow','','Rower lost — tap to reconnect');if(sess)say('Rower disconnected')});
   await gattRower();note('')
- }catch(e){setChip('bRow','','Connect rower');
-  if(e.name==='SecurityError')note('Bluetooth is blocked inside this preview frame. Open the page on its own — see the notes that came with it.');
-  else if(e.name==='NotFoundError'&&!all)note('No rower picked. Wake the monitor (press a button or take a stroke) and try again. Still nothing? Tap "Connect rower" and hold it for 1 second to list every Bluetooth device.');
-  else note('Rower connection failed: '+e.message)}}
-async function gattRower(){setChip('bRow','wait','Connecting…');const srv=await R.dev.gatt.connect();const fs=await srv.getPrimaryService(0x1826);
- const ch=await fs.getCharacteristic(0x2AD1);ch.addEventListener('characteristicvaluechanged',e=>{const d=parseRower(e.target.value);if(cfg.spmX2&&d.spm!=null)d.spm*=2;Object.assign(R.data,d);R.lastAt=Date.now();if(d.hr&&!H.dev)H.hr=d.hr,H.lastAt=Date.now()});
+ }catch(e){setChip('bRow','','Connect rower');const t=errTxt(e);
+  if(e&&e.name==='SecurityError')note('Bluetooth is blocked inside this preview frame. Open the page from your GitHub Pages address.');
+  else if(e&&e.name==='NotFoundError'&&rStep==='choosing the device')note('No rower picked. Wake the monitor (press a button or take a stroke) and try again. Still not listed? Hold "Connect rower" for 1 second to list every Bluetooth device.');
+  else note(`Rower connection failed while ${rStep} (${t}). ${rStep==='finding the rower data service'?'This monitor may not use the standard fitness-machine format. ':''}Check: the monitor is awake and has fresh batteries; the Kinomap or JOROTO app is fully closed; the monitor isn't paired in iPhone Settings › Bluetooth. Then try again, or run "Bluetooth check" in Settings and send me the result.`)}}
+async function gattRower(){setChip('bRow','wait','Connecting…');rStep='connecting';const srv=await R.dev.gatt.connect();
+ rStep='finding the rower data service';const fs=await srv.getPrimaryService(0x1826);const ch=await fs.getCharacteristic(0x2AD1);
+ rStep='starting the data feed';ch.addEventListener('characteristicvaluechanged',e=>{const d=parseRower(e.target.value);if(cfg.spmX2&&d.spm!=null)d.spm*=2;Object.assign(R.data,d);R.lastAt=Date.now();if(d.hr&&!H.dev)H.hr=d.hr,H.lastAt=Date.now()});
  await ch.startNotifications();
  try{const cp=await fs.getCharacteristic(0x2AD9);await cp.startNotifications();await cp.writeValue(new Uint8Array([0]));await cp.writeValue(new Uint8Array([7]))}catch(e){}
  setChip('bRow','on',(R.dev.name||'Rower')+' connected')}
+const hex=v=>Array.from(new Uint8Array(v.buffer,v.byteOffset,v.byteLength)).map(b=>b.toString(16).padStart(2,'0')).join(' ');
+const sid=u=>{const m=/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(u);return m?'0x'+m[1].toUpperCase():u};
+async function diag(){const out=$('diagOut'),L=[];const log=t=>{L.push(t);out.textContent=L.join('\n')};out.hidden=false;$('bDiagCopy').hidden=false;
+ if(!navigator.bluetooth){log('No Web Bluetooth in this browser. Use Bluefy.');return}
+ let dev;try{log('Pick the rower monitor from the list (wake it first)…');dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC})}catch(e){log('Picker: '+errTxt(e));return}
+ log(`Device: ${dev.name||'(no name)'}  id ${dev.id}`);
+ if(R.dev&&R.dev.id===dev.id&&R.dev.gatt.connected){try{R.dev.gatt.disconnect()}catch(e){}}
+ let srv;try{srv=await dev.gatt.connect();log('Connected: yes')}catch(e){log('Connect failed: '+errTxt(e));return}
+ let svcs=[];try{svcs=await srv.getPrimaryServices()}catch(e){log('Service list failed: '+errTxt(e))}
+ if(!svcs.length)log('No known services visible.');
+ const subs=[];
+ for(const sv of svcs){log(`Service ${sid(sv.uuid)}`);let chs=[];try{chs=await sv.getCharacteristics()}catch(e){log('  characteristics: '+errTxt(e));continue}
+  for(const c of chs){const p=c.properties,f=['read','write','writeWithoutResponse','notify','indicate'].filter(k=>p[k]).join(',');let extra='';
+   if(p.read){try{const v=await c.readValue();const txt=new TextDecoder().decode(v.buffer).replace(/[^\x20-\x7e]/g,'');extra=` = ${hex(v)}${txt.length>2?' "'+txt+'"':''}`}catch(e){extra=' (read failed)'}}
+   log(`  char ${sid(c.uuid)} [${f}]${extra}`);
+   if(p.notify||p.indicate){const got=[];c.addEventListener('characteristicvaluechanged',e=>{if(got.length<4)got.push(hex(e.target.value))});try{await c.startNotifications();subs.push([sid(c.uuid),got])}catch(e){log('    notify failed: '+errTxt(e))}}}}
+ if(subs.length){log('\nListening 12 s — take some strokes now…');await new Promise(r=>setTimeout(r,12000));for(const[u,g]of subs)log(`  ${u}: ${g.length?g.join(' | '):'no data'}`)}
+ try{dev.gatt.disconnect()}catch(e){}log('\nDone. Tap "Copy result" and paste it to Claude.')}
+
 const GARMIN='On your Garmin, turn on Broadcast Heart Rate: hold the menu button and pick Settings › Sensors & Accessories (or Health & Wellness) › Wrist Heart Rate › Broadcast Heart Rate, or use the broadcast icon in the controls menu. Keep the watch screen on the broadcast page, then tap Connect heart rate.';
 async function hrGatt(){const dev=H.dev;setChip('bHR','wait','Connecting…');const srv=await dev.gatt.connect();const ch=await(await srv.getPrimaryService(0x180D)).getCharacteristic(0x2A37);
  ch.addEventListener('characteristicvaluechanged',e=>{const v=e.target.value;H.hr=v.getUint8(0)&1?v.getUint16(1,true):v.getUint8(1);H.lastAt=Date.now()});
@@ -422,7 +448,7 @@ $('bLink').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if
 
 /* ---------- settings ---------- */
 function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
-$('bSet').onclick=openSet;$('bSetX').onclick=()=>$('set').hidden=true;
+$('bSet').onclick=openSet;$('bDiag').onclick=()=>diag();$('bDiagCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diagOut').textContent);$('bDiagCopy').textContent='Copied'}catch(e){$('bDiagCopy').textContent='Select the text and copy'}};$('bSetX').onclick=()=>$('set').hidden=true;
 $('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim()};store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b){say('');start(b.dataset.w)}});
 
