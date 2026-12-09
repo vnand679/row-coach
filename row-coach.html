@@ -226,13 +226,14 @@ td.r,th.r{text-align:right}
 #set small{color:var(--mut)}
 </style>
 <div id="set" hidden><form id="setF">
-  <h3>Settings <small style="font:500 13px Barlow,sans-serif;color:var(--mut)">version 8</small></h3>
+  <h3>Settings <small style="font:500 13px Barlow,sans-serif;color:var(--mut)">version 9</small></h3>
   <label>Age<input type="number" id="sAge" min="12" max="90" inputmode="numeric"></label>
   <label>Max heart rate (leave blank to estimate from age)<input type="number" id="sMax" min="100" max="230" inputmode="numeric"></label>
   <label>Resting heart rate (optional — if set, zones use heart-rate reserve)<input type="number" id="sRest" min="30" max="100" inputmode="numeric"></label>
   <label>Zone 2 pace without a strap, e.g. 2:35 (optional)<input type="text" id="sZ2p" placeholder="m:ss per 500 m"></label>
   <label>Google Sheet link (the web app URL ending in /exec)<input type="url" id="sSheet" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
   <div class="ctl" style="margin-top:-4px"><button type="button" id="bTest">Test connection</button><button type="button" id="bLink">Copy bookmark link</button></div>
+  <label>Sheet key (the KEY line at the top of your Apps Script)<input type="text" id="sKey" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
   <small id="sheetSt" style="overflow-wrap:anywhere">Sessions are sent to your sheet when you tap Save. Bookmark the link from "Copy bookmark link" so the app reconnects even after you clear browser data.</small>
   <label>Colour scheme<select id="sTheme" style="min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg3);padding:0 10px;font-size:16px"><option value="light">Light</option><option value="dark">Dark</option><option value="auto">Match my device</option></select></label>
   <label class="ck"><input type="checkbox" id="sVoice"> Spoken cues</label>
@@ -251,7 +252,7 @@ const ZC=['var(--z0)','var(--z1)','var(--z2)','var(--z3)','var(--z4)','var(--z5)
 const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const ZN=['Below Z1','Zone 1 · easy','Zone 2 · aerobic','Zone 3 · tempo','Zone 4 · threshold','Zone 5 · VO₂ max'];
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let cfg=Object.assign({age:37,hrmax:0,rest:0,z2pace:'',voice:true,spmX2:false,sheet:'',theme:'light'},store.get('rc_cfg',{}));
+let cfg=Object.assign({age:37,hrmax:0,rest:0,z2pace:'',voice:true,spmX2:false,sheet:'',key:'',theme:'light'},store.get('rc_cfg',{}));
 const fmt=s=>{if(s==null||!isFinite(s))return'--';s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
@@ -478,28 +479,29 @@ function drawHist(){const h=allHist();$('histBody').innerHTML=(syncMsg?`<p style
 
 /* ---------- Google Sheets sync ---------- */
 const okUrl=u=>/^https:\/\/script\.google\.com\/.+\/exec$/.test(u||'');
-{const q=new URLSearchParams(location.search).get('sheet');if(okUrl(q)&&q!==cfg.sheet){cfg.sheet=q;store.set('rc_cfg',cfg)}}
+{const h=new URLSearchParams(location.hash.slice(1)),q=h.get('sheet')||new URLSearchParams(location.search).get('sheet'),k=h.get('key');let ch=0;if(okUrl(q)&&q!==cfg.sheet){cfg.sheet=q;ch=1}if(k&&k!==cfg.key){cfg.key=k;ch=1}if(ch)store.set('rc_cfg',cfg)}
 let sheetRows=null,syncMsg='';
 const nz=v=>v===''||v==null?null:+v;
 const rowToRec=r=>({id:+r[17]||new Date(r[0]).getTime(),at:+r[17]||new Date(r[0]).getTime(),name:String(r[1]),dur:Math.round((+r[2]||0)*60),dist:+r[3]||0,w:nz(r[4]),hr:nz(r[5]),z2:nz(r[9]),dec:nz(r[10]),t90:r[11]===''?null:Math.round(r[11]*60)});
-async function sheetGet(u){const r=await fetch(u);const j=await r.json();if(!j.ok)throw Error(j.error||'sheet error');return j.rows}
-async function sheetSend(rec){const r=await fetch(cfg.sheet,{method:'POST',body:JSON.stringify(rec)});const j=await r.json();if(!j.ok)throw Error(j.error||'sheet error')}
+async function sheetPost(u,body){const r=await fetch(u,{method:'POST',body:JSON.stringify(body)});const j=await r.json();if(!j.ok)throw Error(j.error||'sheet error');return j}
+async function sheetGet(u,k){return(await sheetPost(u,{action:'list',key:k})).rows}
+async function sheetSend(rec){await sheetPost(cfg.sheet,Object.assign({},rec,{key:cfg.key}))}
 async function flush(){const q=store.get('rc_queue',[]),left=[];for(const r of q){try{await sheetSend(r)}catch(e){left.push(r)}}store.set('rc_queue',left);return left.length}
 async function pull(){if(!okUrl(cfg.sheet)){sheetRows=null;syncMsg=cfg.sheet?'That Google Sheet link doesn\'t look right — it should end in /exec.':'';drawHist();return}
  syncMsg='Syncing with Google Sheets…';drawHist();
- try{const n=await flush();sheetRows=(await sheetGet(cfg.sheet)).map(rowToRec);syncMsg=`Synced with Google Sheets · ${sheetRows.length} session${sheetRows.length===1?'':'s'}${n?` · ${n} still waiting to send`:''}`}
- catch(e){const n=store.get('rc_queue',[]).length;syncMsg=`Couldn't reach your Google Sheet${n?` — ${n} session${n===1?'':'s'} kept on this device and will be sent next time`:''}.`}
+ try{if(!cfg.key)throw Error('no key');const n=await flush();sheetRows=(await sheetGet(cfg.sheet,cfg.key)).map(rowToRec);syncMsg=`Synced with Google Sheets · ${sheetRows.length} session${sheetRows.length===1?'':'s'}${n?` · ${n} still waiting to send`:''}`}
+ catch(e){const n=store.get('rc_queue',[]).length;syncMsg=e.message==='no key'?'Add your sheet key in Settings to sync with Google Sheets.':e.message==='bad key'?'Your sheet key doesn\'t match the one in the Apps Script — check Settings.':`Couldn't reach your Google Sheet${n?` — ${n} session${n===1?'':'s'} kept on this device and will be sent next time`:''}.`}
  drawHist()}
 function allHist(){const loc=store.get('rc_hist',[]);if(!sheetRows)return loc;const ids=new Set(sheetRows.map(r=>r.id));return[...sheetRows,...loc.filter(r=>!ids.has(r.id||r.at))].sort((a,b)=>b.at-a.at)}
 $('bTest').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if(!okUrl(u)){st.textContent='Paste the web app URL from Apps Script — it starts with https://script.google.com/ and ends in /exec.';return}
- st.textContent='Testing…';try{const rows=await sheetGet(u);st.textContent=`Connected. The sheet has ${rows.length} session${rows.length===1?'':'s'}. Tap Save to keep this link.`}catch(e){st.textContent='Couldn\'t connect. Check the deployment is a Web app with access set to "Anyone", and that this page is opened from your GitHub Pages address (the Claude preview blocks it).'}};
+ const k=$('sKey').value.trim();if(!k){st.textContent='Add the sheet key from the top of your Apps Script.';return}st.textContent='Testing…';try{const rows=await sheetGet(u,k);st.textContent=`Connected. The sheet has ${rows.length} session${rows.length===1?'':'s'}. Tap Save to keep this link.`}catch(e){st.textContent=e.message==='bad key'?'Connected, but the key doesn\'t match the KEY line in your Apps Script.':'Couldn\'t connect. Check the deployment is a Web app with access set to "Anyone", and that this page is opened from your GitHub Pages address (the Claude preview blocks it).'}};
 $('bLink').onclick=async()=>{const u=$('sSheet').value.trim(),st=$('sheetSt');if(!okUrl(u)){st.textContent='Add your Google Sheet link first.';return}
- const link=location.origin+location.pathname+'?sheet='+encodeURIComponent(u);try{await navigator.clipboard.writeText(link);st.textContent='Copied. Bookmark this link in Bluefy: '+link}catch(e){st.textContent='Bookmark this link in Bluefy: '+link}};
+ const k=$('sKey').value.trim();const link=location.origin+location.pathname+'#sheet='+encodeURIComponent(u)+(k?'&key='+encodeURIComponent(k):'');try{await navigator.clipboard.writeText(link);st.textContent='Copied. Bookmark this link in Bluefy: '+link}catch(e){st.textContent='Bookmark this link in Bluefy: '+link}};
 
 /* ---------- settings ---------- */
-function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sTheme').value=cfg.theme||'light';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
+function openSet(){$('sAge').value=cfg.age;$('sMax').value=cfg.hrmax||'';$('sRest').value=cfg.rest||'';$('sZ2p').value=cfg.z2pace;$('sVoice').checked=cfg.voice;$('sSheet').value=cfg.sheet||'';$('sKey').value=cfg.key||'';$('sTheme').value=cfg.theme||'light';$('sSpm').checked=cfg.spmX2;$('set').hidden=false}
 $('bSet').onclick=openSet;$('bDiag').onclick=()=>diag();$('bDiagCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('diagOut').textContent);$('bDiagCopy').textContent='Copied'}catch(e){$('bDiagCopy').textContent='Select the text and copy'}};$('bSetX').onclick=()=>$('set').hidden=true;
-$('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim(),theme:$('sTheme').value};applyTheme();store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
+$('setF').addEventListener('submit',e=>{e.preventDefault();cfg={age:+$('sAge').value||37,hrmax:+$('sMax').value||0,rest:+$('sRest').value||0,z2pace:$('sZ2p').value.trim(),voice:$('sVoice').checked,spmX2:$('sSpm').checked,sheet:$('sSheet').value.trim(),key:$('sKey').value.trim(),theme:$('sTheme').value};applyTheme();store.set('rc_cfg',cfg);$('set').hidden=true;drawZones();pull()});
 $('cards').addEventListener('click',e=>{const b=e.target.closest('button[data-w]');if(b){say('');start(b.dataset.w)}});
 
 function applyTheme(){const t=cfg.theme||'light';const d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.dataset.th='dark';else delete document.documentElement.dataset.th;draw()}
